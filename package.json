@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "lint": "eslint .",
+    "lint": "eslint src eslint.config.js vite.config.js vitest.config.js",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest"

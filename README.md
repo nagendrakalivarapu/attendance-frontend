@@ -23,6 +23,7 @@ The Java API must allow requests from the frontend's origin through CORS. Face a
 ## Production build
 
 ```sh
+npm run lint
 npm run build
 npm run preview
 ```
