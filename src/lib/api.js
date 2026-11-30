@@ -1,23 +1,40 @@
-import { getApiBaseUrl, getFaceApiBaseUrl } from "./server-config";
 
-// USER_KEY is retained temporarily because auth.jsx still uses it.
-// TOKEN_KEY is retained temporarily for compatibility, but is no longer used.
+import {
+  getApiBaseUrl,
+  getFaceApiBaseUrl,
+} from "./server-config";
+
+// Authentication storage keys.
 export const TOKEN_KEY = "token";
 export const USER_KEY = "user";
+
+// --------------------------------------------------
+// API ERROR
+// --------------------------------------------------
 
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
+
     this.name = "ApiError";
     this.status = status;
     this.data = data;
   }
 }
 
-function buildUrl(base, path, params) {
-  const url = new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`);
+// --------------------------------------------------
+// URL BUILDER
+// --------------------------------------------------
 
-  if (params) {
+function buildUrl(base, path, params) {
+  const normalizedBase = base.replace(/\/+$/, "");
+  const normalizedPath = path.startsWith("/")
+      ? path
+      : `/${path}`;
+
+  const url = new URL(`${normalizedBase}${normalizedPath}`);
+
+  if (params && typeof params === "object") {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== null) {
         url.searchParams.set(key, String(value));
@@ -28,10 +45,16 @@ function buildUrl(base, path, params) {
   return url.toString();
 }
 
+// --------------------------------------------------
+// RESPONSE PARSER
+// --------------------------------------------------
+
 async function parseBody(response) {
   const text = await response.text();
 
-  if (!text) return null;
+  if (!text) {
+    return null;
+  }
 
   try {
     return JSON.parse(text);
@@ -40,147 +63,147 @@ async function parseBody(response) {
   }
 }
 
-/** Prefer the server's message, then a plain-text body. */
-export function messageFrom(data, fallback) {
-  if (data && typeof data === "object" && "message" in data) {
-    const message = data.message;
+// --------------------------------------------------
+// ERROR MESSAGE
+// --------------------------------------------------
 
-    if (typeof message === "string" && message.trim()) {
-      return message;
-    }
+export function messageFrom(data, fallback) {
+  if (
+      data &&
+      typeof data === "object" &&
+      typeof data.message === "string" &&
+      data.message.trim()
+  ) {
+    return data.message;
   }
 
-  if (typeof data === "string" && data.trim() && !data.trim().startsWith("<")) {
+  if (
+      typeof data === "string" &&
+      data.trim() &&
+      !data.trim().startsWith("<")
+  ) {
     return data;
   }
 
   return fallback;
 }
 
-// CSRF token is kept only in memory, never in localStorage.
-let csrfToken = null;
-let csrfTokenPromise = null;
+// --------------------------------------------------
+// JWT TOKEN MANAGEMENT
+// --------------------------------------------------
 
-async function getCsrfToken() {
-  if (csrfToken) {
-    return csrfToken;
+function getStoredToken() {
+  if (typeof window === "undefined") {
+    return null;
   }
-
-  if (csrfTokenPromise) {
-    return csrfTokenPromise;
-  }
-
-  csrfTokenPromise = (async () => {
-    let response;
-
-    try {
-      response = await fetch(buildUrl(getApiBaseUrl(), "/auth/csrf"), {
-        method: "GET",
-        credentials: "include",
-        headers: {
-          Accept: "application/json",
-        },
-      });
-    } catch {
-      throw new ApiError(
-        `Cannot reach the attendance server at ${getApiBaseUrl()}.`,
-        0,
-        null,
-      );
-    }
-
-    const data = await parseBody(response);
-
-    if (!response.ok || !data?.token) {
-      throw new ApiError(
-        messageFrom(data, "Unable to obtain CSRF token."),
-        response.status,
-        data,
-      );
-    }
-
-    csrfToken = data.token;
-    return csrfToken;
-  })();
 
   try {
-    return await csrfTokenPromise;
-  } finally {
-    csrfTokenPromise = null;
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
   }
 }
 
+// --------------------------------------------------
+// CENTRAL API REQUEST HANDLER
+// --------------------------------------------------
+
 async function request(method, path, options = {}) {
-  const headers = {
-    Accept: "application/json",
-    ...(options.headers || {}),
-  };
+  const normalizedMethod = method.toUpperCase();
 
-  const safeMethods = ["GET", "HEAD", "OPTIONS"];
-  const requiresCsrf = !safeMethods.includes(method.toUpperCase());
+  const headers = new Headers(options.headers || {});
 
-  // Obtain CSRF token for state-changing requests.
-  if (requiresCsrf) {
-    headers["X-XSRF-TOKEN"] = await getCsrfToken();
+  headers.set("Accept", "application/json");
+
+  // Attach the JWT automatically.
+  const token = getStoredToken();
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   let body;
 
-  if (options.body instanceof FormData) {
+  if (
+      typeof FormData !== "undefined" &&
+      options.body instanceof FormData
+  ) {
+    // Browser generates the multipart boundary.
     body = options.body;
   } else if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
+    headers.set("Content-Type", "application/json");
     body = JSON.stringify(options.body);
   }
 
   let response;
 
   try {
-    response = await fetch(buildUrl(getApiBaseUrl(), path, options.params), {
-      method,
-      headers,
-      body: body ?? null,
-
-      // Browser automatically sends HttpOnly cookies.
-      credentials: "include",
-    });
-  } catch {
+    response = await fetch(
+        buildUrl(
+            getApiBaseUrl(),
+            path,
+            options.params,
+        ),
+        {
+          method: normalizedMethod,
+          headers,
+          body: body ?? null,
+          credentials: "omit",
+        },
+    );
+  } catch (error) {
     throw new ApiError(
-      `Cannot reach the attendance server at ${getApiBaseUrl()}. Check that it is running and allows this site.`,
-      0,
-      null,
+        `Cannot connect to the attendance server at ${getApiBaseUrl()}. Check that Spring Boot is running and your frontend origin is allowed by CORS.`,
+        0,
+        error?.message ?? null,
     );
   }
 
   const data = await parseBody(response);
 
   if (!response.ok) {
-    // Refresh the CSRF token before the next state-changing request.
-    if (response.status === 403 && requiresCsrf) {
-      csrfToken = null;
-    }
-
     throw new ApiError(
-      messageFrom(data, `Request failed (${response.status}).`),
-      response.status,
-      data,
+        messageFrom(
+            data,
+            `Request failed (${response.status}).`,
+        ),
+        response.status,
+        data,
     );
   }
 
   return data;
 }
 
+// --------------------------------------------------
+// API METHODS
+// --------------------------------------------------
+
 export const api = {
-  get: (path, params) => request("GET", path, { params }),
+  get: (path, params) =>
+      request("GET", path, { params }),
 
-  post: (path, body) => request("POST", path, { body }),
+  post: (path, body) =>
+      request("POST", path, { body }),
 
-  put: (path, body, params) => request("PUT", path, { body, params }),
+  put: (path, body, params) =>
+      request("PUT", path, { body, params }),
 
-  delete: (path) => request("DELETE", path),
+  patch: (path, body, params) =>
+      request("PATCH", path, { body, params }),
+
+  delete: (path) =>
+      request("DELETE", path),
 };
 
-export function errorMessage(error, fallback) {
+// --------------------------------------------------
+// ERROR HANDLING HELPERS
+// --------------------------------------------------
+
+export function errorMessage(
+    error,
+    fallback = "Something went wrong.",
+) {
   if (error instanceof ApiError) {
     return error.message || fallback;
   }
@@ -196,43 +219,22 @@ export function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-// Face Recognition API — unchanged.
-export async function detectFace(image, filename) {
-  const form = new FormData();
-  form.append("image", image, filename);
-
-  let response;
-
-  try {
-    response = await fetch(`${getFaceApiBaseUrl()}/face/detect`, {
-      method: "POST",
-      body: form,
-    });
-  } catch {
-    throw new Error(
-      `Cannot reach the face recognition service at ${getFaceApiBaseUrl()}.`,
-    );
-  }
-
-  let data = null;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Invalid response from Face Recognition API.");
-  }
-
-  return {
-    ok: response.ok,
-    data,
-  };
-}
+// --------------------------------------------------
+// FACE API HEALTH CHECK
+// --------------------------------------------------
 
 export async function checkFaceHealth() {
   try {
-    const response = await fetch(`${getFaceApiBaseUrl()}/face/health`, {
-      method: "GET",
-    });
+    const response = await fetch(
+        `${getFaceApiBaseUrl().replace(/\/+$/, "")}/face/health`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+          },
+          credentials: "omit",
+        },
+    );
 
     return response.ok;
   } catch {

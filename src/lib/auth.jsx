@@ -1,162 +1,295 @@
+
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
 } from "react";
 
-import { api, USER_KEY } from "./api";
+import {
+    api,
+    TOKEN_KEY,
+    USER_KEY,
+} from "../lib/api";
 
 const AuthContext = createContext(null);
 
-export function homeForRole(role) {
-  if (role === "ADMIN") return "/admin";
-  if (role === "TEACHER") return "/teacher";
-  if (role === "STUDENT") return "/student";
+// --------------------------------------------------
+// ROLE-BASED HOME ROUTES
+// --------------------------------------------------
 
-  return null;
+export function homeForRole(role) {
+    switch (role) {
+        case "ADMIN":
+            return "/admin";
+
+        case "TEACHER":
+            return "/teacher";
+
+        case "STUDENT":
+            return "/student";
+
+        default:
+            return null;
+    }
 }
 
+// --------------------------------------------------
+// STORAGE HELPERS
+// --------------------------------------------------
+
+function clearStoredSession() {
+    try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+    } catch (error) {
+        console.error("Unable to clear stored session:", error);
+    }
+}
+
+function saveStoredSession(token, user) {
+    if (!token || !user?.email || !homeForRole(user.role)) {
+        throw new Error("Invalid authentication session.");
+    }
+
+    try {
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } catch (error) {
+        clearStoredSession();
+
+        throw new Error(
+            "Unable to save your login session in this browser.",
+            { cause: error },
+        );
+    }
+}
+
+// --------------------------------------------------
+// AUTH PROVIDER
+// --------------------------------------------------
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
+    const [user, setUser] = useState(null);
+    const [ready, setReady] = useState(false);
 
-  // Restore the authenticated session using the HttpOnly cookie.
-  useEffect(() => {
-    let active = true;
+    // ------------------------------------------------
+    // RESTORE AND VERIFY EXISTING SESSION
+    // ------------------------------------------------
 
-    async function restoreSession() {
-      try {
-        const data = await api.get("/auth/me");
+    useEffect(() => {
+        let active = true;
 
-        if (active && data?.email && data?.role) {
-          const next = {
+        async function restoreSession() {
+            try {
+                const token = localStorage.getItem(TOKEN_KEY);
+
+                if (!token) {
+                    clearStoredSession();
+                    return;
+                }
+
+                // Verify the JWT with Spring Boot.
+                // The API helper automatically sends Authorization.
+                const data = await api.get("/auth/me");
+
+                if (!active) {
+                    return;
+                }
+
+                if (
+                    !data?.email ||
+                    !data?.role ||
+                    !homeForRole(data.role)
+                ) {
+                    clearStoredSession();
+                    return;
+                }
+
+                const sessionUser = {
+                    email: data.email,
+                    role: data.role,
+                };
+
+                // Refresh user information from the backend.
+                localStorage.setItem(
+                    USER_KEY,
+                    JSON.stringify(sessionUser),
+                );
+
+                setUser(sessionUser);
+
+            } catch (error) {
+                if (!active) {
+                    return;
+                }
+
+                console.warn(
+                    "Unable to restore authenticated session:",
+                    error,
+                );
+
+                // Invalid, expired, or revoked token.
+                clearStoredSession();
+
+                setUser(null);
+
+            } finally {
+                if (active) {
+                    setReady(true);
+                }
+            }
+        }
+
+        restoreSession();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // ------------------------------------------------
+    // STORE AUTHENTICATED SESSION
+    // ------------------------------------------------
+
+    const storeSession = useCallback((data) => {
+        if (
+            !data?.token ||
+            !data?.email ||
+            !data?.role ||
+            !homeForRole(data.role)
+        ) {
+            throw new Error(
+                "Invalid authentication response. A valid JWT, email and role are required.",
+            );
+        }
+
+        const sessionUser = {
             email: data.email,
             role: data.role,
-          };
+        };
 
-          setUser(next);
+        saveStoredSession(data.token, sessionUser);
+
+        setUser(sessionUser);
+
+        return sessionUser;
+    }, []);
+
+    // ------------------------------------------------
+    // LOGIN
+    // ------------------------------------------------
+
+    const login = useCallback(
+        async (email, password) => {
+            const data = await api.post("/auth/login", {
+                email: email.trim(),
+                password,
+            });
+
+            // Admin and Teacher must complete OTP verification.
+            if (data?.requiresOtp === true) {
+                return data;
+            }
+
+            // Student login returns a JWT immediately.
+            storeSession(data);
+
+            return data;
+        },
+        [storeSession],
+    );
+
+    // ------------------------------------------------
+    // OTP VERIFICATION
+    // ------------------------------------------------
+
+    const verifyOtp = useCallback(
+        async (email, otp) => {
+            const data = await api.post("/auth/verify-otp", {
+                email: email.trim(),
+                otp,
+            });
+
+            // Store JWT only after successful OTP verification.
+            storeSession(data);
+
+            return data;
+        },
+        [storeSession],
+    );
+
+    // ------------------------------------------------
+    // RESEND OTP
+    // ------------------------------------------------
+
+    const resendOtp = useCallback(async (email) => {
+        return api.post("/auth/resend-otp", {
+            email: email.trim(),
+        });
+    }, []);
+
+    // ------------------------------------------------
+    // LOGOUT
+    // ------------------------------------------------
+
+    const logout = useCallback(async () => {
+        try {
+            const token = localStorage.getItem(TOKEN_KEY);
+
+            if (token) {
+                // API helper automatically attaches the bearer token.
+                // Backend revokes this JWT.
+                await api.post("/auth/logout");
+            }
+
+        } catch (error) {
+            console.warn(
+                "Server-side logout or token revocation failed:",
+                error,
+            );
+
+        } finally {
+            // Always clear local session.
+            clearStoredSession();
+
+            setUser(null);
         }
-      } catch {
-        if (active) {
-          setUser(null);
-        }
-      } finally {
-        if (active) {
-          // Remove old JWT-based localStorage data.
-          window.localStorage.removeItem("token");
-          window.localStorage.removeItem(USER_KEY);
+    }, []);
 
-          setReady(true);
-        }
-      }
-    }
+    // ------------------------------------------------
+    // AUTH CONTEXT
+    // ------------------------------------------------
 
-    restoreSession();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Store only non-sensitive user information in React state.
-  const storeSession = useCallback((data) => {
-    if (!data?.email || !data?.role) {
-      throw new Error("Invalid authentication response.");
-    }
-
-    const next = {
-      email: data.email,
-      role: data.role,
-    };
-
-    setUser(next);
-  }, []);
-
-  const login = useCallback(
-    async (email, password) => {
-      const data = await api.post("/auth/login", {
-        email,
-        password,
-      });
-
-      // Admin and teacher accounts must complete OTP verification.
-      if (data?.requiresOtp) {
-        return data;
-      }
-
-      // JWT is now stored in the HttpOnly cookie, not in JSON.
-      if (data?.email && data?.role) {
-        storeSession(data);
-      } else {
-        throw new Error("Invalid login response.");
-      }
-
-      return data;
-    },
-    [storeSession],
-  );
-
-  const verifyOtp = useCallback(
-    async (email, otp) => {
-      const data = await api.post("/auth/verify-otp", {
-        email,
-        otp,
-      });
-
-      // Successful OTP verification sets the HttpOnly cookie.
-      if (!data?.email || !data?.role) {
-        throw new Error("Invalid OTP verification response.");
-      }
-
-      storeSession(data);
-
-      return data;
-    },
-    [storeSession],
-  );
-
-  const resendOtp = useCallback((email) => {
-    return api.post("/auth/resend-otp", { email });
-  }, []);
-
-  const logout = useCallback(async () => {
-    try {
-      await api.post("/auth/logout", {});
-    } catch (error) {
-      console.error("Server logout request failed:", error);
-    } finally {
-      setUser(null);
-
-      // Remove any old local JWT/session data.
-      window.localStorage.removeItem("token");
-      window.localStorage.removeItem(USER_KEY);
-    }
-  }, []);
-
-  return (
-    <AuthContext.Provider
-      value={{
+    const value = {
         user,
         ready,
         login,
         verifyOtp,
         resendOtp,
         logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+    };
+
+    return (
+        <AuthContext.Provider value={value}>
+            {children}
+        </AuthContext.Provider>
+    );
 }
 
+// --------------------------------------------------
+// AUTH HOOK
+// --------------------------------------------------
+
 export function useAuth() {
-  const context = useContext(AuthContext);
+    const context = useContext(AuthContext);
 
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
+    if (!context) {
+        throw new Error(
+            "useAuth must be used inside AuthProvider.",
+        );
+    }
 
-  return context;
+    return context;
 }
