@@ -1,4 +1,3 @@
-
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,12 +28,7 @@ import {
   Panel,
 } from "@/components/app/primitives";
 
-import {
-  api,
-  asArray,
-  errorMessage,
-  messageFrom,
-} from "@/lib/api";
+import { api, asArray, errorMessage, messageFrom } from "@/lib/api";
 
 import { formatDate, formatTime } from "@/lib/format";
 import { pageHead } from "@/lib/seo";
@@ -42,10 +36,10 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/student/attendance")({
   head: () =>
-      pageHead(
-          "Mark Attendance",
-          "Use face recognition to mark attendance for an active class.",
-      ),
+    pageHead(
+      "Mark Attendance",
+      "Use face recognition to mark attendance for an active class.",
+    ),
   component: MarkAttendancePage,
 });
 
@@ -97,27 +91,19 @@ function waitForVideoReady(video, stream) {
 
     const check = () => {
       if (
-          video.readyState >= 2 &&
-          video.videoWidth > 0 &&
-          video.videoHeight > 0
+        video.readyState >= 2 &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0
       ) {
         window.clearTimeout(timeout);
         resolve();
         return;
       }
 
-      if (
-          !stream.getTracks().some(
-              (track) => track.readyState === "live",
-          )
-      ) {
+      if (!stream.getTracks().some((track) => track.readyState === "live")) {
         window.clearTimeout(timeout);
 
-        reject(
-            new Error(
-                "Camera stream ended before the video was ready.",
-            ),
-        );
+        reject(new Error("Camera stream ended before the video was ready."));
 
         return;
       }
@@ -147,9 +133,7 @@ function waitForVideoFrame(video) {
 
     const timeout = window.setTimeout(finish, 300);
 
-    if (
-        typeof video.requestVideoFrameCallback === "function"
-    ) {
+    if (typeof video.requestVideoFrameCallback === "function") {
       video.requestVideoFrameCallback(finish);
     }
   });
@@ -179,7 +163,7 @@ function MarkAttendancePage() {
   const [faceStatus, setFaceStatus] = React.useState("idle");
 
   const [faceMessage, setFaceMessage] = React.useState(
-      "Start the camera to continue.",
+    "Start the camera to continue.",
   );
 
   const faceStatusRef = React.useRef("idle");
@@ -213,27 +197,22 @@ function MarkAttendancePage() {
   // STOP CAMERA
   // --------------------------------------------------
 
-  const stopCamera = React.useCallback(
-      (updateState = true) => {
-        streamRef.current
-            ?.getTracks()
-            .forEach((track) => track.stop());
+  const stopCamera = React.useCallback((updateState = true) => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
 
-        streamRef.current = null;
+    streamRef.current = null;
 
-        if (videoRef.current) {
-          videoRef.current.pause();
-          videoRef.current.srcObject = null;
-        }
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
 
-        if (updateState) {
-          setCameraOn(false);
-          setFaceStatus("idle");
-          setFaceMessage("Start the camera to continue.");
-        }
-      },
-      [],
-  );
+    if (updateState) {
+      setCameraOn(false);
+      setFaceStatus("idle");
+      setFaceMessage("Start the camera to continue.");
+    }
+  }, []);
 
   // --------------------------------------------------
   // CAMERA CLEANUP
@@ -265,13 +244,11 @@ function MarkAttendancePage() {
     }
 
     if (
-        video.readyState < 2 ||
-        video.videoWidth <= 0 ||
-        video.videoHeight <= 0
+      video.readyState < 2 ||
+      video.videoWidth <= 0 ||
+      video.videoHeight <= 0
     ) {
-      throw new Error(
-          "Camera frame is not ready. Please wait a moment.",
-      );
+      throw new Error("Camera frame is not ready. Please wait a moment.");
     }
 
     await waitForVideoFrame(video);
@@ -289,27 +266,19 @@ function MarkAttendancePage() {
       throw new Error("Unable to access image canvas.");
     }
 
-    ctx.drawImage(
-        video,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-    );
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     return new Promise((resolve, reject) => {
       canvas.toBlob(
-          (blob) => {
-            if (blob) {
-              resolve(blob);
-            } else {
-              reject(
-                  new Error("Failed to capture image."),
-              );
-            }
-          },
-          "image/jpeg",
-          0.92,
+        (blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error("Failed to capture image."));
+          }
+        },
+        "image/jpeg",
+        0.92,
       );
     });
   };
@@ -329,9 +298,7 @@ function MarkAttendancePage() {
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(
-            "Camera access is not supported by this browser.",
-        );
+        throw new Error("Camera access is not supported by this browser.");
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -353,9 +320,7 @@ function MarkAttendancePage() {
       const video = videoRef.current;
 
       if (!video) {
-        throw new Error(
-            "Camera video element is not available.",
-        );
+        throw new Error("Camera video element is not available.");
       }
 
       video.srcObject = stream;
@@ -376,10 +341,7 @@ function MarkAttendancePage() {
       // when the student submits attendance.
       setCameraOn(true);
       setFaceStatus("ready");
-      setFaceMessage(
-          "Camera ready. You can mark attendance.",
-      );
-
+      setFaceMessage("Camera ready. You can mark attendance.");
     } catch (err) {
       if (!mountedRef.current) return;
 
@@ -389,27 +351,22 @@ function MarkAttendancePage() {
 
       if (name === "NotAllowedError") {
         setCameraError(
-            "Camera permission was denied. Please allow camera access in your browser.",
+          "Camera permission was denied. Please allow camera access in your browser.",
         );
       } else if (name === "NotFoundError") {
-        setCameraError(
-            "No camera was found on this device.",
-        );
+        setCameraError("No camera was found on this device.");
       } else if (name === "NotReadableError") {
         setCameraError(
-            "The camera is already being used by another application.",
+          "The camera is already being used by another application.",
         );
       } else {
         setCameraError(
-            err instanceof Error
-                ? err.message
-                : "Unable to access the camera.",
+          err instanceof Error ? err.message : "Unable to access the camera.",
         );
       }
 
       setFaceStatus("error");
       setFaceMessage("Camera could not be started.");
-
     } finally {
       if (mountedRef.current) {
         setCameraLoading(false);
@@ -426,27 +383,19 @@ function MarkAttendancePage() {
     setSuccess("");
 
     if (!student) {
-      return setError(
-          "Student information is not available.",
-      );
+      return setError("Student information is not available.");
     }
 
     if (!student.faceRegistered) {
-      return setError(
-          "Face recognition is not registered for your account.",
-      );
+      return setError("Face recognition is not registered for your account.");
     }
 
     if (!streamRef.current) {
-      return setError(
-          "Please start the camera first.",
-      );
+      return setError("Please start the camera first.");
     }
 
     if (faceStatusRef.current !== "ready") {
-      return setError(
-          "Please start the camera before marking attendance.",
-      );
+      return setError("Please start the camera before marking attendance.");
     }
 
     setMarkingId(sessionId);
@@ -458,49 +407,33 @@ function MarkAttendancePage() {
       if (!mountedRef.current) return;
 
       if (!streamRef.current) {
-        setError(
-            "Please keep the camera active while marking attendance.",
-        );
+        setError("Please keep the camera active while marking attendance.");
         return;
       }
 
       // Prepare multipart image request.
       const form = new FormData();
 
-      form.append(
-          "image",
-          blob,
-          "attendance.jpg",
-      );
+      form.append("image", blob, "attendance.jpg");
 
       // Existing Spring Boot endpoint:
       // POST /api/attendance/face/{sessionId}
-      const response = await api.post(
-          `/attendance/face/${sessionId}`,
-          form,
-      );
+      const response = await api.post(`/attendance/face/${sessionId}`, form);
 
       if (!mountedRef.current) return;
 
-      setSuccess(
-          messageFrom(
-              response,
-              "Attendance marked successfully.",
-          ),
-      );
+      setSuccess(messageFrom(response, "Attendance marked successfully."));
 
       // Remove the completed session from the current list.
-      queryClient.setQueryData(
-          ["student", "attendance"],
-          (prev) =>
-              prev
-                  ? {
-                    ...prev,
-                    sessions: prev.sessions.filter(
-                        (session) => session.id !== sessionId,
-                    ),
-                  }
-                  : prev,
+      queryClient.setQueryData(["student", "attendance"], (prev) =>
+        prev
+          ? {
+              ...prev,
+              sessions: prev.sessions.filter(
+                (session) => session.id !== sessionId,
+              ),
+            }
+          : prev,
       );
 
       // Refresh dashboard and attendance information.
@@ -511,17 +444,10 @@ function MarkAttendancePage() {
       void queryClient.invalidateQueries({
         queryKey: ["attendance", "me"],
       });
-
     } catch (err) {
       if (!mountedRef.current) return;
 
-      setError(
-          errorMessage(
-              err,
-              "Unable to mark attendance.",
-          ),
-      );
-
+      setError(errorMessage(err, "Unable to mark attendance."));
     } finally {
       if (mountedRef.current) {
         setMarkingId(null);
@@ -536,262 +462,226 @@ function MarkAttendancePage() {
   // --------------------------------------------------
 
   return (
-      <Page>
-        <PageHeader
-            eyebrow="Attendance"
-            title="Mark attendance"
-            description="Use face recognition to mark your attendance for an active class."
-            actions={
-              <Button
-                  variant="outline"
-                  onClick={() => void data.refetch()}
-                  disabled={data.isFetching}
-              >
-                <RefreshCw
-                    className={
-                      data.isFetching ? "animate-spin" : ""
-                    }
-                />{" "}
-                Refresh
-              </Button>
-            }
-        />
-
-        {data.isError && (
-            <ErrorState
-                message={errorMessage(
-                    data.error,
-                    "Failed to load attendance information.",
-                )}
-                onRetry={() => void data.refetch()}
-            />
-        )}
-
-        {error && (
-            <InlineAlert
-                tone="destructive"
-                onDismiss={() => setError("")}
-            >
-              {error}
-            </InlineAlert>
-        )}
-
-        {success && (
-            <InlineAlert onDismiss={() => setSuccess("")}>
-              {success}
-            </InlineAlert>
-        )}
-
-        <div className="grid gap-4 lg:grid-cols-12">
-
-          {/* CAMERA PANEL */}
-
-          <Panel
-              className="lg:col-span-7"
-              title="Face recognition"
-              description="Position your face clearly inside the camera frame."
-              actions={
-                student?.faceRegistered ? (
-                    <Badge variant="success">
-                      <ShieldCheck /> Face registered
-                    </Badge>
-                ) : student ? (
-                    <Badge variant="warning">
-                      Face not registered
-                    </Badge>
-                ) : null
-              }
+    <Page>
+      <PageHeader
+        eyebrow="Attendance"
+        title="Mark attendance"
+        description="Use face recognition to mark your attendance for an active class."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => void data.refetch()}
+            disabled={data.isFetching}
           >
-            <div className="relative aspect-[4/3] overflow-hidden rounded-lg border bg-foreground">
+            <RefreshCw className={data.isFetching ? "animate-spin" : ""} />{" "}
+            Refresh
+          </Button>
+        }
+      />
 
-              <video
-                  ref={videoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className={cn(
-                      "h-full w-full -scale-x-100 object-cover transition-opacity duration-200",
-                      cameraOn ? "opacity-100" : "opacity-0",
-                  )}
-              />
+      {data.isError && (
+        <ErrorState
+          message={errorMessage(
+            data.error,
+            "Failed to load attendance information.",
+          )}
+          onRetry={() => void data.refetch()}
+        />
+      )}
 
-              {!cameraOn && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-secondary text-slate-blue">
+      {error && (
+        <InlineAlert tone="destructive" onDismiss={() => setError("")}>
+          {error}
+        </InlineAlert>
+      )}
+
+      {success && (
+        <InlineAlert onDismiss={() => setSuccess("")}>{success}</InlineAlert>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* CAMERA PANEL */}
+
+        <Panel
+          className="lg:col-span-7"
+          title="Face recognition"
+          description="Position your face clearly inside the camera frame."
+          actions={
+            student?.faceRegistered ? (
+              <Badge variant="success">
+                <ShieldCheck /> Face registered
+              </Badge>
+            ) : student ? (
+              <Badge variant="warning">Face not registered</Badge>
+            ) : null
+          }
+        >
+          <div className="relative aspect-[4/3] overflow-hidden rounded-lg border bg-foreground">
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className={cn(
+                "h-full w-full -scale-x-100 object-cover transition-opacity duration-200",
+                cameraOn ? "opacity-100" : "opacity-0",
+              )}
+            />
+
+            {!cameraOn && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-secondary text-slate-blue">
                 <span className="flex size-14 items-center justify-center rounded-full bg-card shadow-panel">
                   {cameraLoading ? (
-                      <Loader2 className="size-6 animate-spin" />
+                    <Loader2 className="size-6 animate-spin" />
                   ) : (
-                      <VideoOff className="size-6" />
+                    <VideoOff className="size-6" />
                   )}
                 </span>
 
-                    <p className="text-sm font-medium">
-                      {cameraLoading
-                          ? "Starting camera…"
-                          : "Camera is not active"}
-                    </p>
-                  </div>
-              )}
-
-              {cameraOn && (
-                  <div
-                      aria-hidden
-                      className={cn(
-                          "pointer-events-none absolute left-1/2 top-1/2 h-[62%] w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-[45%] border-2 border-dashed transition-all duration-200",
-                          faceStatus === "ready"
-                              ? "border-success"
-                              : "border-primary-foreground/60",
-                      )}
-                  />
-              )}
-            </div>
-
-            <canvas
-                ref={canvasRef}
-                className="hidden"
-            />
-
-            {cameraError && (
-                <div className="mt-4">
-                  <InlineAlert tone="destructive">
-                    {cameraError}
-                  </InlineAlert>
-                </div>
+                <p className="text-sm font-medium">
+                  {cameraLoading ? "Starting camera…" : "Camera is not active"}
+                </p>
+              </div>
             )}
 
             {cameraOn && (
-                <div
-                    className={cn(
-                        "mt-4 flex animate-rise items-start gap-3 rounded-lg border p-3.5",
-                        ui.tone,
-                    )}
-                >
-                  <ui.icon
-                      className={cn(
-                          "mt-0.5 size-5 shrink-0",
-                          faceStatus === "checking" &&
-                          "animate-spin",
-                      )}
-                  />
-
-                  <div className="min-w-0 text-sm">
-                    <p className="font-semibold">
-                      {ui.title}
-                    </p>
-
-                    <p className="text-foreground/80">
-                      {faceMessage}
-                    </p>
-                  </div>
-                </div>
+              <div
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute left-1/2 top-1/2 h-[62%] w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-[45%] border-2 border-dashed transition-all duration-200",
+                  faceStatus === "ready"
+                    ? "border-success"
+                    : "border-primary-foreground/60",
+                )}
+              />
             )}
+          </div>
 
+          <canvas ref={canvasRef} className="hidden" />
+
+          {cameraError && (
             <div className="mt-4">
-              {cameraOn ? (
-                  <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={stopCamera}
-                  >
-                    <CameraOff /> Stop camera
-                  </Button>
-              ) : (
-                  <Button
-                      className="w-full"
-                      size="lg"
-                      onClick={startCamera}
-                      disabled={cameraLoading}
-                  >
-                    {cameraLoading ? (
-                        <Loader2 className="animate-spin" />
-                    ) : (
-                        <Camera />
-                    )}
-
-                    {cameraLoading
-                        ? "Starting camera…"
-                        : "Start camera"}
-                  </Button>
-              )}
+              <InlineAlert tone="destructive">{cameraError}</InlineAlert>
             </div>
-          </Panel>
+          )}
 
-          {/* ACTIVE ATTENDANCE SESSIONS */}
+          {cameraOn && (
+            <div
+              className={cn(
+                "mt-4 flex animate-rise items-start gap-3 rounded-lg border p-3.5",
+                ui.tone,
+              )}
+            >
+              <ui.icon
+                className={cn(
+                  "mt-0.5 size-5 shrink-0",
+                  faceStatus === "checking" && "animate-spin",
+                )}
+              />
 
-          <Panel
-              className="lg:col-span-5"
-              title="Active attendance"
-              description="Attendance sessions currently available for your courses."
-              bodyClassName="space-y-3"
-          >
-            {data.isLoading ? (
-                Array.from({ length: 2 }).map((_, i) => (
-                    <Skeleton
-                        key={i}
-                        className="h-36 rounded-lg"
-                    />
-                ))
-            ) : sessions.length === 0 ? (
-                <EmptyState
-                    icon={CheckCircle2}
-                    title="No active attendance"
-                    description="There are currently no open attendance sessions for your courses."
-                />
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold">{ui.title}</p>
+
+                <p className="text-foreground/80">{faceMessage}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4">
+            {cameraOn ? (
+              <Button variant="outline" className="w-full" onClick={stopCamera}>
+                <CameraOff /> Stop camera
+              </Button>
             ) : (
-                sessions.map((s) => {
-                  const marking = markingId === s.id;
+              <Button
+                className="w-full"
+                size="lg"
+                onClick={startCamera}
+                disabled={cameraLoading}
+              >
+                {cameraLoading ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Camera />
+                )}
 
-                  return (
-                      <div
-                          key={s.id}
-                          className="animate-rise rounded-lg border bg-background p-4"
-                      >
-                        <div className="mb-2 flex items-center justify-between">
-                          <Badge variant="success">
-                            <CircleDot className="animate-pulse" /> Live
-                          </Badge>
+                {cameraLoading ? "Starting camera…" : "Start camera"}
+              </Button>
+            )}
+          </div>
+        </Panel>
 
-                          <span className="font-mono text-xs text-muted-foreground">
+        {/* ACTIVE ATTENDANCE SESSIONS */}
+
+        <Panel
+          className="lg:col-span-5"
+          title="Active attendance"
+          description="Attendance sessions currently available for your courses."
+          bodyClassName="space-y-3"
+        >
+          {data.isLoading ? (
+            Array.from({ length: 2 }).map((_, i) => (
+              <Skeleton key={i} className="h-36 rounded-lg" />
+            ))
+          ) : sessions.length === 0 ? (
+            <EmptyState
+              icon={CheckCircle2}
+              title="No active attendance"
+              description="There are currently no open attendance sessions for your courses."
+            />
+          ) : (
+            sessions.map((s) => {
+              const marking = markingId === s.id;
+
+              return (
+                <div
+                  key={s.id}
+                  className="animate-rise rounded-lg border bg-background p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <Badge variant="success">
+                      <CircleDot className="animate-pulse" /> Live
+                    </Badge>
+
+                    <span className="font-mono text-xs text-muted-foreground">
                       Session #{s.id}
                     </span>
-                        </div>
+                  </div>
 
-                        <p className="font-semibold">
-                          Course #{s.courseId}
-                        </p>
+                  <p className="font-semibold">Course #{s.courseId}</p>
 
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(s.attendanceDate)} · Started{" "}
-                          {formatTime(s.startedAt)}
-                        </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDate(s.attendanceDate)} · Started{" "}
+                    {formatTime(s.startedAt)}
+                  </p>
 
-                        <Button
-                            className="mt-3 w-full"
-                            onClick={() => void markAttendance(s.id)}
-                            disabled={
-                                faceStatus !== "ready" ||
-                                marking ||
-                                !student?.faceRegistered
-                            }
-                        >
-                          {marking ? (
-                              <Loader2 className="animate-spin" />
-                          ) : (
-                              <ScanFace />
-                          )}
+                  <Button
+                    className="mt-3 w-full"
+                    onClick={() => void markAttendance(s.id)}
+                    disabled={
+                      faceStatus !== "ready" ||
+                      marking ||
+                      !student?.faceRegistered
+                    }
+                  >
+                    {marking ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <ScanFace />
+                    )}
 
-                          {marking
-                              ? "Recognizing…"
-                              : faceStatus === "ready"
-                                  ? "Mark attendance"
-                                  : "Waiting for camera…"}
-                        </Button>
-                      </div>
-                  );
-                })
-            )}
-          </Panel>
-        </div>
-      </Page>
+                    {marking
+                      ? "Recognizing…"
+                      : faceStatus === "ready"
+                        ? "Mark attendance"
+                        : "Waiting for camera…"}
+                  </Button>
+                </div>
+              );
+            })
+          )}
+        </Panel>
+      </div>
+    </Page>
   );
 }

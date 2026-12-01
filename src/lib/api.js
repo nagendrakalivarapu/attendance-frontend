@@ -1,8 +1,4 @@
-
-import {
-  getApiBaseUrl,
-  getFaceApiBaseUrl,
-} from "./server-config";
+import { getApiBaseUrl, getFaceApiBaseUrl } from "./server-config";
 
 // Authentication storage keys.
 export const TOKEN_KEY = "token";
@@ -28,9 +24,7 @@ export class ApiError extends Error {
 
 function buildUrl(base, path, params) {
   const normalizedBase = base.replace(/\/+$/, "");
-  const normalizedPath = path.startsWith("/")
-      ? path
-      : `/${path}`;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
 
   const url = new URL(`${normalizedBase}${normalizedPath}`);
 
@@ -69,19 +63,15 @@ async function parseBody(response) {
 
 export function messageFrom(data, fallback) {
   if (
-      data &&
-      typeof data === "object" &&
-      typeof data.message === "string" &&
-      data.message.trim()
+    data &&
+    typeof data === "object" &&
+    typeof data.message === "string" &&
+    data.message.trim()
   ) {
     return data.message;
   }
 
-  if (
-      typeof data === "string" &&
-      data.trim() &&
-      !data.trim().startsWith("<")
-  ) {
+  if (typeof data === "string" && data.trim() && !data.trim().startsWith("<")) {
     return data;
   }
 
@@ -124,10 +114,7 @@ async function request(method, path, options = {}) {
 
   let body;
 
-  if (
-      typeof FormData !== "undefined" &&
-      options.body instanceof FormData
-  ) {
+  if (typeof FormData !== "undefined" && options.body instanceof FormData) {
     // Browser generates the multipart boundary.
     body = options.body;
   } else if (options.body !== undefined) {
@@ -138,24 +125,17 @@ async function request(method, path, options = {}) {
   let response;
 
   try {
-    response = await fetch(
-        buildUrl(
-            getApiBaseUrl(),
-            path,
-            options.params,
-        ),
-        {
-          method: normalizedMethod,
-          headers,
-          body: body ?? null,
-          credentials: "omit",
-        },
-    );
+    response = await fetch(buildUrl(getApiBaseUrl(), path, options.params), {
+      method: normalizedMethod,
+      headers,
+      body: body ?? null,
+      credentials: "omit",
+    });
   } catch (error) {
     throw new ApiError(
-        `Cannot connect to the attendance server at ${getApiBaseUrl()}. Check that Spring Boot is running and your frontend origin is allowed by CORS.`,
-        0,
-        error?.message ?? null,
+      `Cannot connect to the attendance server at ${getApiBaseUrl()}. Check that Spring Boot is running and your frontend origin is allowed by CORS.`,
+      0,
+      error?.message ?? null,
     );
   }
 
@@ -163,12 +143,9 @@ async function request(method, path, options = {}) {
 
   if (!response.ok) {
     throw new ApiError(
-        messageFrom(
-            data,
-            `Request failed (${response.status}).`,
-        ),
-        response.status,
-        data,
+      messageFrom(data, `Request failed (${response.status}).`),
+      response.status,
+      data,
     );
   }
 
@@ -180,30 +157,22 @@ async function request(method, path, options = {}) {
 // --------------------------------------------------
 
 export const api = {
-  get: (path, params) =>
-      request("GET", path, { params }),
+  get: (path, params) => request("GET", path, { params }),
 
-  post: (path, body) =>
-      request("POST", path, { body }),
+  post: (path, body) => request("POST", path, { body }),
 
-  put: (path, body, params) =>
-      request("PUT", path, { body, params }),
+  put: (path, body, params) => request("PUT", path, { body, params }),
 
-  patch: (path, body, params) =>
-      request("PATCH", path, { body, params }),
+  patch: (path, body, params) => request("PATCH", path, { body, params }),
 
-  delete: (path) =>
-      request("DELETE", path),
+  delete: (path) => request("DELETE", path),
 };
 
 // --------------------------------------------------
 // ERROR HANDLING HELPERS
 // --------------------------------------------------
 
-export function errorMessage(
-    error,
-    fallback = "Something went wrong.",
-) {
+export function errorMessage(error, fallback = "Something went wrong.") {
   if (error instanceof ApiError) {
     return error.message || fallback;
   }
@@ -226,14 +195,14 @@ export function asArray(value) {
 export async function checkFaceHealth() {
   try {
     const response = await fetch(
-        `${getFaceApiBaseUrl().replace(/\/+$/, "")}/face/health`,
-        {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-          },
-          credentials: "omit",
+      `${getFaceApiBaseUrl().replace(/\/+$/, "")}/face/health`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
         },
+        credentials: "omit",
+      },
     );
 
     return response.ok;
