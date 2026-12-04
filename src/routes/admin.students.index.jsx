@@ -65,25 +65,36 @@ function StudentsPage() {
     onError: (err) =>
       toast.error(errorMessage(err, "Failed to delete student.")),
   });
-  const registerFace = async (studentId, file) => {
+
+  const registerFace = async (studentId, file, faceRegistered) => {
     if (!file) return;
     if (!file.type.startsWith("image/"))
       return void toast.error("Please select a valid image file.");
     if (file.size > MAX_FACE_BYTES)
       return void toast.error("Image size must be less than 10 MB.");
+
     const form = new FormData();
     form.append("image", file);
+
     try {
       setUploadingId(studentId);
-      await api.post(`/student/${studentId}/face`, form);
-      toast.success("Face registered successfully.");
+
+      if (faceRegistered) {
+        await api.put(`/student/${studentId}/face`, form);
+        toast.success("Face and profile picture updated successfully.");
+      } else {
+        await api.post(`/student/${studentId}/face`, form);
+        toast.success("Face registered successfully.");
+      }
+
       await queryClient.invalidateQueries({ queryKey: ["students"] });
     } catch (err) {
-      toast.error(errorMessage(err, "Face registration failed."));
+      toast.error(errorMessage(err, "Face registration/update failed."));
     } finally {
       setUploadingId(null);
     }
   };
+
   const all = students.data ?? [];
   const query = search.toLowerCase().trim();
   const filtered = query
@@ -243,7 +254,7 @@ function StudentsPage() {
                         accept="image/*"
                         className="sr-only"
                         onChange={(e) => {
-                          void registerFace(s.id, e.target.files?.[0]);
+                          void registerFace(s.id, e.target.files?.[0], s.faceRegistered);
                           e.target.value = "";
                         }}
                       />

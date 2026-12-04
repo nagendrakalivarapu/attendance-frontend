@@ -13,7 +13,6 @@ import {
   Lock,
   Percent,
   RefreshCw,
-  ScanFace,
   Server,
   Users,
   XCircle,
@@ -40,7 +39,7 @@ import {
   StatCard,
   TableSkeleton,
 } from "@/components/app/primitives";
-import { api, asArray, checkFaceHealth, errorMessage } from "@/lib/api";
+import { api, asArray, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatTime, sessionPercentage } from "@/lib/format";
 import { pageHead } from "@/lib/seo";
@@ -95,8 +94,7 @@ function AdminDashboard() {
         backend = "offline";
         database = "unknown";
       }
-      const face = (await checkFaceHealth()) ? "online" : "offline";
-      return { backend, database, face };
+      return { backend, database };
     },
   });
   const refreshAll = () => {
@@ -182,12 +180,6 @@ function AdminDashboard() {
             name="MySQL Database"
             detail="Database service"
             status={status.isFetching ? undefined : status.data?.database}
-          />
-          <ServiceRow
-            icon={ScanFace}
-            name="Face Recognition API"
-            detail="AI recognition service"
-            status={status.isFetching ? undefined : status.data?.face}
           />
         </Panel>
 

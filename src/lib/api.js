@@ -1,4 +1,4 @@
-import { getApiBaseUrl, getFaceApiBaseUrl } from "./server-config";
+import { getApiBaseUrl } from "./server-config";
 
 // Authentication storage keys.
 export const TOKEN_KEY = "token";
@@ -186,27 +186,4 @@ export function errorMessage(error, fallback = "Something went wrong.") {
 
 export function asArray(value) {
   return Array.isArray(value) ? value : [];
-}
-
-// --------------------------------------------------
-// FACE API HEALTH CHECK
-// --------------------------------------------------
-
-export async function checkFaceHealth() {
-  try {
-    const response = await fetch(
-      `${getFaceApiBaseUrl().replace(/\/+$/, "")}/face/health`,
-      {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-        },
-        credentials: "omit",
-      },
-    );
-
-    return response.ok;
-  } catch {
-    return false;
-  }
 }

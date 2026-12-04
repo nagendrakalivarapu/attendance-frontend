@@ -4,13 +4,17 @@
  */
 
 const API_KEY = "sa.apiBaseUrl";
-const FACE_KEY = "sa.faceApiBaseUrl";
+
+if (typeof window !== "undefined") {
+  try {
+    window.localStorage.removeItem("sa.faceApiBaseUrl");
+  } catch {
+    // Ignore unavailable browser storage.
+  }
+}
 
 export const DEFAULT_API_BASE_URL =
   import.meta.env["VITE_API_URL"] ?? "http://localhost:8080/api";
-
-export const DEFAULT_FACE_API_BASE_URL =
-  import.meta.env["VITE_FACE_API_URL"] ?? "http://127.0.0.1:8000";
 
 function trimSlash(value) {
   return value.trim().replace(/\/+$/, "");
@@ -72,10 +76,6 @@ export function getApiBaseUrl() {
   return getSafeUrl(API_KEY, DEFAULT_API_BASE_URL);
 }
 
-export function getFaceApiBaseUrl() {
-  return getSafeUrl(FACE_KEY, DEFAULT_FACE_API_BASE_URL);
-}
-
 /** Uploaded profile pictures are served next to the API. */
 export function getUploadsBaseUrl() {
   try {
@@ -85,19 +85,12 @@ export function getUploadsBaseUrl() {
   }
 }
 
-export function saveServerConfig(apiBaseUrl, faceApiBaseUrl) {
+export function saveServerConfig(apiBaseUrl) {
   const api = trimSlash(apiBaseUrl || "");
-  const face = trimSlash(faceApiBaseUrl || "");
 
   if (api && !isAllowedUrl(api)) {
     throw new Error(
       "Invalid attendance server URL. Use HTTPS or localhost HTTP.",
-    );
-  }
-
-  if (face && !isAllowedUrl(face)) {
-    throw new Error(
-      "Invalid face recognition server URL. Use HTTPS or localhost HTTP.",
     );
   }
 
@@ -108,11 +101,8 @@ export function saveServerConfig(apiBaseUrl, faceApiBaseUrl) {
       window.localStorage.setItem(API_KEY, api);
     }
 
-    if (!face || face === trimSlash(DEFAULT_FACE_API_BASE_URL)) {
-      window.localStorage.removeItem(FACE_KEY);
-    } else {
-      window.localStorage.setItem(FACE_KEY, face);
-    }
+    // Remove the legacy Python face-service URL from older browser installs.
+    window.localStorage.removeItem("sa.faceApiBaseUrl");
   } catch {
     throw new Error("Unable to save server configuration.");
   }
