@@ -1,10 +1,10 @@
 # Smart Attendance Frontend
 
-A role-based web application for the Smart Attendance System. This frontend provides separate workspaces for administrators, teachers, and students, including academic administration, live attendance sessions, face-based student check-in, attendance history, and reporting.
+A role-based web application for the Smart Attendance System. It provides dedicated workspaces for administrators, teachers, and students, covering academic administration, attendance sessions, face-based attendance check-in, attendance history, and reporting.
 
 **Repository:** https://github.com/nagendrakalivarapu/attendance-frontend
 
-> This repository contains the React frontend only. It communicates with the Spring Boot backend and uses the configured face-recognition service for its health indicator and server configuration. Authentication, authorization, attendance persistence, and face recognition processing are handled by backend services.
+> This repository contains the React frontend. It communicates with the Spring Boot backend. Face recognition and attendance business logic are handled by backend services; the browser captures and submits the required image but does not run the face-recognition model.
 
 ---
 
@@ -17,13 +17,12 @@ A role-based web application for the Smart Attendance System. This frontend prov
 - [Project structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
-- [Environment configuration](#environment-configuration)
-- [Run the application](#run-the-application)
+- [Configuration](#configuration)
+- [Run locally](#run-locally)
 - [Application routes](#application-routes)
-- [Authentication and session handling](#authentication-and-session-handling)
+- [Authentication](#authentication)
 - [API integration](#api-integration)
-- [Face-recognition attendance UI](#face-recognition-attendance-ui)
-- [UI component organization](#ui-component-organization)
+- [Face attendance workflow](#face-attendance-workflow)
 - [Testing and code quality](#testing-and-code-quality)
 - [Production build and deployment](#production-build-and-deployment)
 - [Troubleshooting](#troubleshooting)
@@ -35,212 +34,153 @@ A role-based web application for the Smart Attendance System. This frontend prov
 
 ## Overview
 
-The Smart Attendance frontend is built with React and Vite. It uses TanStack Router for file-based navigation and TanStack Query for server-state fetching, caching, mutation, and refresh behavior.
+The Smart Attendance frontend is built with React and Vite. TanStack Router provides file-based navigation, while TanStack Query manages server state, caching, and asynchronous updates.
 
-The interface supports three roles:
+The application supports three roles:
 
-- **Administrator:** people management, courses, enrollments, attendance reports, low-attendance analysis, session history, and attendance email reporting.
-- **Teacher:** assigned courses, enrolled students, opening and closing attendance sessions, and attendance history.
-- **Student:** a personal dashboard, open attendance sessions, camera-based face check-in, and attendance history.
+| Role | Main responsibilities |
+|---|---|
+| **Administrator** | Manage students, teachers, administrators, courses, and enrollments; view attendance reports, low-attendance records, session history, and email reports |
+| **Teacher** | View assigned courses and enrolled students; open and close attendance sessions; review attendance history |
+| **Student** | View a personal dashboard, check in to an open attendance session using the camera, and review attendance history |
 
-The root route redirects to the sign-in page. After successful authentication, the application directs users to the appropriate workspace based on their role.
-
----
+The root route redirects to the login page. After authentication, users are directed to the home page associated with their role.
 
 ## Features
 
-### Administrator workspace
-
-- Overview dashboard and high-level attendance information.
-- Student listing, search, creation, editing, and deletion.
-- Student face registration from an image upload.
-- Teacher management.
-- Administrator management.
-- Course management.
-- Student enrollment management and status updates.
-- Attendance reporting by course.
-- Attendance threshold selection for report analysis.
-- Low-attendance view.
+### Administrator
+- Dashboard and attendance overview.
+- Student management, including student face-image registration.
+- Teacher and administrator management.
+- Course and enrollment management.
+- Attendance reports and low-attendance analysis.
 - Attendance session history.
-- Attendance email report preview and sending.
+- Attendance email report workflow.
 
-The UI exposes face registration from the student management view. The backend controls who may perform the operation and whether a registered face may be replaced.
+### Teacher
+- View assigned courses and enrolled students.
+- Check whether a course has an open attendance session.
+- Start and close attendance sessions.
+- Review attendance history.
 
-### Teacher workspace
-
-- View assigned courses.
-- View students enrolled in each course.
-- View whether a course has an open attendance session.
-- Start attendance sessions.
-- Close open attendance sessions.
-- Review teacher attendance history.
-
-### Student workspace
-
-- View a personal dashboard.
-- View available open attendance sessions.
-- Start the browser camera.
-- Capture a frame from the camera.
-- Submit the captured image for face-based attendance.
+### Student
+- Personal dashboard.
+- View open attendance sessions.
+- Start the browser camera and capture an image.
+- Submit a face-based attendance request for an open session.
 - View attendance history.
 
-Camera access requires browser permission and a secure context (HTTPS in production; localhost is generally treated as a secure development context by modern browsers).
+### Shared
+- Role-aware navigation and protected application layouts.
+- Reusable forms, tables, dialogs, and notifications.
+- Centralized API request and error handling.
+- Configurable Spring Boot API address.
+- Responsive layouts and data loading/error states.
 
-### Shared application features
-
-- Role-aware navigation and protected workspace layouts.
-- Reusable forms, tables, dialogs, notifications, and status displays.
-- Centralized API error handling.
-- Configurable backend and face-service addresses.
-- Responsive navigation and layouts.
-- Loading, empty, and error states for data-driven pages.
-
----
+Camera access requires browser permission. Deployed sites should use HTTPS; modern browsers generally allow camera access on localhost during development.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    USER[Administrator / Teacher / Student]
-    WEB[React + Vite Frontend]
-    AUTH[Auth Context and Route Guards]
+    U[Administrator / Teacher / Student]
+    FE[React + Vite Frontend]
+    AUTH[Authentication Context and Route Guards]
     API[Central API Client]
-    BE[Spring Boot REST Backend]
-    FR[Face Recognition Service]
-    DB[(MySQL - managed by backend)]
+    BE[Spring Boot REST API]
+    FACE[Backend Face Recognition]
+    DB[(Database)]
 
-    USER --> WEB
-    WEB --> AUTH
+    U --> FE
+    FE --> AUTH
     AUTH --> API
-    API -->|REST / JWT bearer| BE
+    API -->|HTTP / JWT bearer| BE
     BE --> DB
-    BE --> FR
-    WEB -.->|Health check only| FR
+    BE --> FACE
 ```
 
-### Frontend responsibilities
-
-1. Render the user interface and role-based navigation.
+**Frontend responsibilities**
+1. Render role-specific pages and navigation.
 2. Collect credentials, OTP values, form data, and camera images.
-3. Store the returned authentication token and basic user identity in browser local storage.
-4. Attach the bearer token to backend API requests.
-5. Fetch and cache server data with TanStack Query.
-6. Display operation results and API errors.
-7. Allow the browser to configure the backend and face-service base URLs.
+3. Store the authenticated session in browser local storage.
+4. Attach the bearer token to API requests.
+5. Fetch and update server data.
+6. Display validation, loading, success, and error feedback.
 
-### Backend responsibilities
+**Backend responsibilities**
 
-The Spring Boot backend remains the source of truth for authorization and business rules. It validates JWTs, checks roles, validates attendance requests, talks to MySQL, and calls the face-recognition service where necessary.
-
-### Face service responsibilities
-
-The separate face service performs face recognition processing. The frontend's direct face-service request in the shared API helper is a health check; protected face operations should be initiated through the backend's authenticated application endpoints.
-
----
+The Spring Boot backend is the source of truth for authentication, authorization, attendance rules, persistence, and face-recognition processing. Backend authorization must protect every operation regardless of what the frontend displays.
 
 ## Technology stack
 
 | Technology | Purpose |
 |---|---|
-| React 19 | Component-based UI |
+| React 19 | Component-based user interface |
 | Vite 8 | Development server and production bundler |
 | JavaScript ES modules | Application code |
 | TanStack Router | File-based routing |
-| TanStack Query 5 | Server-state management and caching |
-| Tailwind CSS 4 | Utility-first styling |
+| TanStack Query 5 | Server-state management |
+| Tailwind CSS 4 | Styling |
 | Radix UI | Accessible UI primitives |
 | React Hook Form | Form handling |
 | Zod | Schema validation |
-| Recharts | Charts and visual reporting |
+| Recharts | Charts and reporting |
 | Lucide React | Icons |
 | Sonner | Toast notifications |
-| date-fns | Date formatting and utilities |
-| Vitest 4 | Unit and component testing |
-| Testing Library | React component testing |
+| date-fns | Date utilities |
+| Vitest 4 | Tests |
+| Testing Library | Component testing |
 | ESLint 9 | Linting |
 | Prettier 3 | Formatting |
 
-Package versions and scripts are defined in `package.json`.
-
----
+The exact dependency versions and commands are maintained in `package.json`.
 
 ## Project structure
+
+The main source layout is:
 
 ```text
 attendance-frontend/
 ├── public/
-│   ├── favicon.ico
-│   └── robots.txt
 ├── src/
 │   ├── components/
-│   │   ├── app/
-│   │   │   ├── app-shell.jsx
-│   │   │   ├── attendance-nav.jsx
-│   │   │   ├── brand.jsx
-│   │   │   ├── nav.js
-│   │   │   ├── primitives.jsx
-│   │   │   ├── server-settings.jsx
-│   │   │   ├── student-form.jsx
-│   │   │   └── teacher-history.jsx
-│   │   └── ui/
-│   ├── hooks/
-│   │   └── use-mobile.jsx
+│   │   ├── app/            # Application shell and domain components
+│   │   └── ui/             # Reusable UI primitives
+│   ├── hooks/              # Shared React hooks
 │   ├── lib/
-│   │   ├── api.js
-│   │   ├── auth.jsx
-│   │   ├── format.js
-│   │   ├── seo.js
-│   │   ├── server-config.js
-│   │   └── utils.js
-│   ├── routes/
-│   │   ├── __root.jsx
-│   │   ├── login.jsx
-│   │   ├── admin.*
-│   │   ├── student.*
-│   │   └── teacher.*
-│   ├── test/
+│   │   ├── api.js          # Central HTTP client and API errors
+│   │   ├── auth.jsx        # Authentication context and session flow
+│   │   ├── format.js       # Formatting helpers
+│   │   ├── server-config.js# API base URL configuration
+│   │   └── utils.js        # Shared utilities
+│   ├── routes/             # File-based route components
+│   ├── test/               # Tests and test setup
 │   ├── main.jsx
 │   ├── router.jsx
-│   ├── routeTree.gen.js
+│   ├── routeTree.gen.js    # Generated route tree
 │   └── styles.css
 ├── index.html
 ├── package.json
 ├── package-lock.json
 ├── vite.config.js
-├── vitest.config.js
-└── bun.lock
+└── vitest.config.js
 ```
 
-### Important directories and files
-
-- `src/components/app/`: application shell, navigation, shared application primitives, server settings, and domain-specific reusable components.
-- `src/components/ui/`: reusable interface primitives such as buttons, dialogs, inputs, tables, sidebars, tooltips, and alerts.
-- `src/hooks/`: shared React hooks.
-- `src/lib/api.js`: central API request helper, JWT attachment, response parsing, and error handling.
-- `src/lib/auth.jsx`: authentication context, login/OTP flow, session restoration, and logout.
-- `src/lib/server-config.js`: default and user-configurable backend and face-service addresses.
-- `src/routes/`: file-based application routes.
-- `src/routeTree.gen.js`: generated TanStack Router route tree. Do not edit this file manually.
-- `src/router.jsx`: router creation and TanStack Query client setup.
-- `src/test/`: frontend test files and test setup.
-- `vite.config.js`: Vite plugins, source alias, and dev server settings.
-- `vitest.config.js`: test environment and setup.
-
----
+Important notes:
+- `src/lib/api.js` centralizes HTTP requests, bearer-token attachment, response parsing, and API errors.
+- `src/lib/auth.jsx` manages login, OTP verification, session restoration, and logout.
+- `src/lib/server-config.js` resolves and validates the Spring Boot API address.
+- `src/components/app/nav.js` defines navigation items by role.
+- `src/routeTree.gen.js` is generated by TanStack Router. Do not edit it manually.
 
 ## Prerequisites
 
-Install:
+- Git.
+- Node.js compatible with the installed Vite 8 release.
+- npm.
+- A running Spring Boot backend for authenticated application features.
 
-| Requirement | Version / notes |
-|---|---|
-| Node.js | Version compatible with Vite 8 |
-| npm | Included with Node.js |
-| Git | To clone the repository |
-| Backend | Running Spring Boot API |
-| Face service | Running service when face health checks and face attendance are needed |
-
-Check installed versions:
+Check your installed tools:
 
 ```bash
 node --version
@@ -248,72 +188,52 @@ npm --version
 git --version
 ```
 
-Use the lockfile and `npm ci` for reproducible installs in CI and clean environments.
-
----
-
 ## Installation
 
-### 1. Clone the repository
+Clone the repository and enter its directory:
 
 ```bash
 git clone https://github.com/nagendrakalivarapu/attendance-frontend.git
 cd attendance-frontend
 ```
 
-### 2. Install dependencies
-
-For a clean install based on `package-lock.json`:
+Install the exact dependency versions from the lockfile:
 
 ```bash
 npm ci
 ```
 
-Or install/update dependencies using:
+For ordinary dependency installation or updates, use `npm install`.
 
-```bash
-npm install
-```
+## Configuration
 
----
+The frontend uses one Vite environment variable for the Spring Boot API base URL.
 
-## Environment configuration
-
-The frontend reads two Vite environment variables.
-
-Create a file named `.env.local` in the repository root:
+Create `.env.local` in the repository root:
 
 ```env
 VITE_API_URL=http://localhost:8080/api
-VITE_FACE_API_URL=http://127.0.0.1:8000
 ```
 
 | Variable | Default | Description |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8080/api` | Spring Boot API base URL |
-| `VITE_FACE_API_URL` | `http://127.0.0.1:8000` | Face-recognition service base URL |
 
-These values are public client-side configuration; do not place API keys, database credentials, JWT signing secrets, SMTP passwords, or other private secrets in Vite variables. Variables prefixed with `VITE_` are included in the browser build.
+Vite variables are bundled into client-side code. Do not put database credentials, JWT signing secrets, SMTP passwords, API keys, or other private secrets in `VITE_*` variables.
 
 ### Runtime server settings
 
-The sign-in screen provides a **Server settings** dialog. It allows a user to configure:
+The login screen provides a **Server settings** dialog for configuring the attendance server address. A saved value is stored in browser local storage under:
 
-- Attendance server address.
-- Face recognition address.
+```text
+sa.apiBaseUrl
+```
 
-Saved addresses are stored in browser local storage using the keys:
+The application accepts HTTPS URLs for remote servers and HTTP only for local development hosts (`localhost`, `127.0.0.1`, or `::1`). Invalid saved URLs are discarded. Resetting the setting returns to the environment-defined default.
 
-- `sa.apiBaseUrl`
-- `sa.faceApiBaseUrl`
+The old separate face-service URL setting is removed by the current configuration implementation. Face recognition is integrated through the backend rather than configured as a separate browser-facing service.
 
-The application validates saved URLs. HTTPS is accepted for remote servers; HTTP is allowed only for `localhost`, `127.0.0.1`, and `::1`. Invalid saved addresses are discarded.
-
-Use the reset option in the dialog to return to the environment-defined defaults.
-
----
-
-## Run the application
+## Run locally
 
 Start the Vite development server:
 
@@ -321,126 +241,104 @@ Start the Vite development server:
 npm run dev
 ```
 
-Vite is configured to bind to:
+Open:
 
 ```text
 http://localhost:5173
 ```
 
-The development server uses port `5173` with strict port checking and listens on `0.0.0.0`, which makes it reachable from other devices on the local network when firewall and network settings allow it.
-
-Open the application in a browser:
-
-```text
-http://localhost:5173
-```
-
-The root path `/` redirects to `/login`.
+The Vite development server listens on `0.0.0.0` and uses port `5173` with strict port checking.
 
 ### Available scripts
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start Vite development server |
-| `npm run build` | Generate production build in `dist/` |
+| `npm run dev` | Start the development server |
+| `npm run build` | Create the production build in `dist/` |
 | `npm run preview` | Preview the production build |
 | `npm run lint` | Run ESLint |
-| `npm run format` | Format files using Prettier |
-| `npm test` | Run Vitest tests once |
+| `npm run format` | Format files with Prettier |
+| `npm test` | Run Vitest once |
 | `npm run test:watch` | Run Vitest in watch mode |
-
----
 
 ## Application routes
 
-TanStack Router uses file-based routing. Route files live in `src/routes/`, and the generated route tree is maintained by the TanStack Router Vite plugin.
+TanStack Router uses file-based routing. Route components are in `src/routes/`; the route tree is generated automatically.
 
-### Public route
-
+### Public
 | URL | Purpose |
 |---|---|
 | `/` | Redirects to login |
 | `/login` | Login and OTP verification |
 
-### Administrator routes
-
+### Administrator
 | URL | Purpose |
 |---|---|
-| `/admin` | Administrator dashboard |
+| `/admin` | Dashboard |
+| `/admin/students` | Student management |
+| `/admin/teachers` | Teacher management |
 | `/admin/admins` | Administrator management |
+| `/admin/courses` | Course management |
+| `/admin/enrollments` | Enrollment management |
 | `/admin/attendance` | Attendance reports |
 | `/admin/attendance/low` | Low-attendance report |
 | `/admin/attendance/history` | Attendance session history |
 | `/admin/attendance/email` | Attendance email reports |
-| `/admin/courses` | Course management |
-| `/admin/enrollments` | Enrollment management |
-| `/admin/students` | Student management and face registration |
-| `/admin/students/add` | Add student |
-| `/admin/students/edit/:id` | Edit student |
-| `/admin/teachers` | Teacher management |
 
-### Teacher routes
-
+### Teacher
 | URL | Purpose |
 |---|---|
-| `/teacher` | Assigned courses and live session controls |
-| `/teacher/history` | Attendance session history |
+| `/teacher` | Assigned courses and session controls |
+| `/teacher/history` | Attendance history |
 
-### Student routes
-
+### Student
 | URL | Purpose |
 |---|---|
 | `/student` | Student dashboard |
-| `/student/attendance` | Camera-based face attendance |
+| `/student/attendance` | Face-based attendance |
 | `/student/attendance-history` | Attendance history |
 
-The route file names use TanStack Router's file-based conventions. Refer to `src/routes/README.md` for route naming details. Some dynamic file routes use the `$` parameter convention.
+The navigation configuration is in `src/components/app/nav.js`. Additional route conventions are documented in `src/routes/README.md`. Dynamic route segments use TanStack Router's `$` convention. Do not edit the generated route tree by hand.
 
----
+## Authentication
 
-## Authentication and session handling
+Authentication is managed by `AuthProvider` in `src/lib/auth.jsx`.
 
-Authentication state is managed by `AuthProvider` in `src/lib/auth.jsx`.
+### Login flow
+1. The user submits an email address and password.
+2. The frontend sends the credentials to `POST /auth/login`.
+3. When the backend response has `requiresOtp: true`, the frontend presents the OTP verification step.
+4. Student login can return a JWT immediately.
+5. Admin and teacher sessions are stored after successful OTP verification through `POST /auth/verify-otp`.
+6. The user is directed to the page for their role.
 
-### Login
+The frontend also exposes OTP resend through `POST /auth/resend-otp`.
 
-1. The user submits email and password.
-2. The frontend calls `POST /auth/login` through the central API client.
-3. If the response indicates `requiresOtp: true`, the frontend displays the OTP verification step.
-4. Student login responses that include a JWT are stored immediately.
-5. Successful OTP verification stores the returned JWT and user identity.
-6. The user is navigated to the workspace associated with their role.
+### Role destinations
 
-### Role-based destinations
-
-| Role | Home route |
+| Role | Home |
 |---|---|
 | `ADMIN` | `/admin` |
 | `TEACHER` | `/teacher` |
 | `STUDENT` | `/student` |
 
-### Session storage
+### Session handling
 
-The frontend stores:
+The current implementation stores:
+- JWT in local storage under `token`.
+- Basic user information in local storage under `user`.
 
-- JWT under local storage key `token`.
-- Basic user information under local storage key `user`.
+On startup, the authentication provider validates the stored JWT by calling `GET /auth/me`. If the token is invalid, expired, or revoked, the local session is cleared.
 
-On application startup, the authentication provider checks for a saved token and calls `GET /auth/me` to validate it with Spring Boot. If the token is invalid, expired, or revoked, the local session is cleared.
+Logout calls `POST /auth/logout` and clears the local browser session even if the network request fails.
 
-Logout calls `POST /auth/logout` and then clears the local browser session even if the network request fails.
-
-> Local storage is accessible to JavaScript running on the page. Protect the application against cross-site scripting (XSS), use HTTPS, and review token storage/session design before production use.
-
----
+> Local storage is accessible to JavaScript running on the page. Protect the application against cross-site scripting (XSS), use HTTPS, and review the token/session approach before production deployment.
 
 ## API integration
 
-The frontend centralizes application HTTP calls in `src/lib/api.js`.
+Application HTTP calls are centralized in `src/lib/api.js`.
 
-### API helper
-
-The `api` object exposes:
+The API helper exposes:
 
 ```javascript
 api.get(path, params)
@@ -451,256 +349,149 @@ api.delete(path)
 ```
 
 The helper:
-
 1. Resolves the configured API base URL.
-2. Adds the `Accept: application/json` header.
-3. Reads the stored JWT and attaches `Authorization: Bearer <token>`.
-4. Serializes ordinary request bodies as JSON.
-5. Passes `FormData` through without manually setting its multipart boundary.
-6. Parses JSON or text responses.
-7. Throws an `ApiError` for failed HTTP responses or network errors.
+2. Sets the `Accept: application/json` header.
+3. Attaches `Authorization: Bearer <token>` when a JWT is stored.
+4. JSON-serializes ordinary request bodies.
+5. Passes `FormData` through without setting its multipart boundary manually.
+6. Parses response bodies and raises an `ApiError` for failed requests.
 
 Example:
 
 ```javascript
 import { api } from "@/lib/api";
 
-// Retrieve the authenticated student's profile.
 const student = await api.get("/student/me");
-
-// Retrieve open attendance sessions.
-const sessions = await api.get("/attendance-sessions/my-open");
+const openSessions = await api.get("/attendance-sessions/my-open");
 ```
 
-The base URL already includes `/api`, so application calls use paths such as `/auth/login`, `/student/me`, and `/attendance-sessions/my-open`.
+Because the base URL already includes `/api`, application paths are passed without repeating that prefix.
 
-### Face service health check
-
-The helper `checkFaceHealth()` sends a GET request to:
-
-```text
-<FACE_SERVICE_BASE_URL>/face/health
-```
-
-It returns a boolean indicating whether the health request succeeded. This is a health check, not a face-recognition operation.
-
-### Profile image URLs
-
-`getUploadsBaseUrl()` derives the uploads origin from the configured backend API origin and appends `/uploads`. The backend serves profile pictures under `/uploads/profile-pictures/**`.
-
----
-
-## Face-recognition attendance UI
+## Face attendance workflow
 
 The student attendance page is implemented in `src/routes/student.attendance.jsx`.
 
-Its frontend workflow is:
-
-1. Fetch the authenticated student's profile from `/student/me`.
-2. Fetch the student's open attendance sessions from `/attendance-sessions/my-open`.
+The frontend workflow is:
+1. Retrieve the authenticated student's profile from `/student/me`.
+2. Retrieve open attendance sessions from `/attendance-sessions/my-open`.
 3. Request camera access from the browser.
-4. Wait for a usable video frame.
-5. Capture an image from the camera into a canvas.
-6. Submit the image to the backend attendance endpoint for the selected session.
-7. Display success or error feedback and refresh relevant attendance data.
+4. Capture a frame from the camera.
+5. Submit the image as multipart form data to the Spring Boot attendance endpoint for the selected session.
+6. Display the result and refresh the relevant attendance data.
 
-The student UI sends attendance requests through the Spring Boot API. It does not contain the face-recognition model or its biometric matching logic.
+The image is submitted under the multipart field name `image`. Face detection, face matching, attendance validation, and persistence are backend responsibilities. The frontend does not embed or execute the recognition model.
 
-The administrator student page supports image upload for face registration using the backend route:
-
-```http
-POST /api/student/{id}/face
-Content-Type: multipart/form-data
-```
-
-The UI sends the file as a multipart field named `image`. The current student page validates that the selected file is an image and applies a frontend file-size limit. The backend and face service apply their own validation too; server-side checks remain authoritative.
-
----
-
-## UI component organization
-
-The UI is organized around shared application components and reusable primitives.
-
-### Application components
-
-Examples include:
-
-- `AppShell`: shared authenticated application layout.
-- `NAV`: role-specific navigation configuration.
-- `ServerSettings`: server URL configuration dialog.
-- `StudentForm`: reusable student form.
-- `TeacherHistoryTable`: teacher session history view.
-- `primitives.jsx`: shared page layouts, panels, cards, fields, tables, alerts, skeletons, and confirmation helpers.
-
-### UI primitives
-
-The `src/components/ui/` directory contains reusable components such as:
-
-- Buttons and badges.
-- Inputs and text areas.
-- Dialogs and alert dialogs.
-- Dropdown menus.
-- OTP input.
-- Sidebars and sheets.
-- Tables.
-- Tooltips.
-- Loading skeletons.
-- Toast notification integration.
-
-Tailwind CSS provides styling, while Radix UI provides accessible interaction primitives for many components.
-
----
+The administrator student-management workflow also provides an image upload for student face registration. The backend remains responsible for validating the image and enforcing authorization and registration rules.
 
 ## Testing and code quality
 
-### Run tests
+Run the test suite:
 
 ```bash
 npm test
 ```
 
-Run tests continuously while developing:
+Run tests in watch mode:
 
 ```bash
 npm run test:watch
 ```
 
-The Vitest configuration uses the `jsdom` environment and loads `src/test/setup.js`. Current test files include:
-
-- `src/test/app-routing.test.jsx`
-- `src/test/attendance-rules.test.js`
-
-### Lint
+Run linting:
 
 ```bash
 npm run lint
 ```
 
-### Format
+Format the project:
 
 ```bash
 npm run format
 ```
 
-### Production build
+The Vitest configuration uses the `jsdom` environment and the test setup in `src/test/setup.js`. Existing tests include route behavior and attendance rule coverage.
+
+Create a production build:
 
 ```bash
 npm run build
 ```
 
-The build output is generated in `dist/`.
-
----
+Build output is written to `dist/`.
 
 ## Production build and deployment
 
-### Build
-
-Configure the production API addresses before building:
+Set the production API URL before building:
 
 ```env
 VITE_API_URL=https://your-backend-domain.example/api
-VITE_FACE_API_URL=https://your-face-service-domain.example
 ```
 
-Then run:
+Then build:
 
 ```bash
 npm ci
 npm run build
 ```
 
-Deploy the contents of `dist/` to a static web host or web server.
+Deploy the contents of `dist/` to a static hosting provider or web server.
 
 ### Single-page application routing
 
-Because TanStack Router handles client-side routes, configure the production web server to serve `index.html` as the fallback for application routes. Without this fallback, directly loading or refreshing a path such as `/student/attendance` may return a server-side 404.
+Configure the hosting provider to serve `index.html` as the fallback for frontend routes. This is necessary so refreshing a client-side URL such as `/student/attendance` does not return a server-side 404.
 
-### Backend and CORS
+### Backend and browser configuration
 
-- Set the Spring Boot `FRONTEND_URL` to the exact deployed frontend origin.
-- Ensure the API is reachable from the user's browser.
-- Use HTTPS for both public-facing application endpoints and remote service addresses.
-- The backend must be configured with the correct face-service URL and shared API key.
-- Do not place private service credentials in frontend environment variables.
-
-### Browser camera
-
-Production face attendance uses browser camera APIs. Serve the frontend through HTTPS so browsers permit camera access, and ensure users grant camera permission.
-
----
+- Ensure the deployed Spring Boot API is reachable from the browser.
+- Configure backend CORS to allow the deployed frontend origin.
+- Use HTTPS for public frontend and backend addresses.
+- Configure backend-side face-recognition dependencies and service settings on the server, not in browser environment variables.
+- Serve the frontend over HTTPS so browsers permit camera access.
 
 ## Troubleshooting
 
-### Cannot connect to attendance server
+### Cannot connect to the attendance server
+- Confirm Spring Boot is running.
+- Check `VITE_API_URL` or the saved **Server settings** value.
+- Confirm the API address is reachable from the browser.
+- Check that backend CORS allows the frontend origin.
+- Restart Vite after changing environment variables.
 
-The frontend displays a connection error when the browser cannot reach the configured Spring Boot API.
+### Login redirects back to the login page
+The frontend verifies the token with `GET /auth/me`. Check that the backend returns the expected token and user role, that the token is valid, and that the browser can reach the API.
 
-Check:
-
-1. Spring Boot is running.
-2. `VITE_API_URL` or the saved attendance server address is correct.
-3. The API responds at the expected host and port.
-4. Spring Boot CORS allows the frontend origin.
-5. The frontend browser is using the right environment configuration.
-
-After changing Vite environment variables, restart the development server.
-
-### Login succeeds but the user is redirected to login again
-
-The frontend verifies a saved token with `GET /auth/me`. Check whether:
-
-- The token was returned by the backend.
-- The browser can access the backend.
-- The token has expired or been revoked.
-- The backend is using the expected JWT secret and database.
-
-### OTP verification does not complete
-
-Check that the backend returns the expected OTP response and that its SMTP configuration is functional. The frontend requires a six-digit OTP value.
+### OTP verification fails
+Check the backend OTP response and email delivery configuration. Confirm that the OTP value is entered correctly and has not expired.
 
 ### Camera does not start
-
 - Allow camera permission in browser settings.
-- Use HTTPS in production or localhost during development.
-- Confirm that another application is not exclusively using the camera.
-- Check whether the selected camera is available.
-- Reload the page after changing permissions.
+- Use HTTPS in production or localhost in development.
+- Check that the camera is available and not being used exclusively by another application.
+- Reload the page after changing camera permissions.
 
 ### No open attendance sessions appear
+The student page requests `/attendance-sessions/my-open`. Confirm that a teacher has opened a session and that the student is enrolled and authorized to access it.
 
-The student page retrieves `/attendance-sessions/my-open`. Confirm that a teacher has opened a session, that the student is enrolled in the course, and that the backend returns an accessible session.
-
-### Face service health is unavailable
-
-Check the value of `VITE_FACE_API_URL`, the service status, browser network access, and the face service health route `/face/health`. The health request is made by the browser, so the face service must allow the browser origin through its CORS configuration where applicable.
-
-### Direct URL refresh returns 404 after deployment
-
-Configure the hosting platform's SPA rewrite/fallback so unknown frontend routes serve `index.html`.
-
----
+### Refreshing a deployed route returns 404
+Configure the hosting provider's SPA rewrite/fallback so unknown frontend paths serve `index.html`.
 
 ## Security notes
 
-- Frontend route visibility is not a security boundary. The backend must enforce all authentication, authorization, and ownership checks.
-- Do not include private secrets in `VITE_*` variables; they are bundled into browser code.
-- Use HTTPS for deployed frontend and backend services.
-- JWTs are stored in local storage in the current implementation. Review the XSS threat model and token/session strategy for production.
-- Never trust a student identifier supplied by the browser without checking it against the authenticated identity on the backend.
-- Do not send biometric images to untrusted third-party services.
-- Obtain appropriate consent and define retention and deletion rules for biometric and attendance data.
-- Avoid committing camera captures, student photos, credentials, local environment files, or other personal information.
-
----
+- Frontend route guards are a user-interface feature, not a security boundary. Enforce authentication, roles, ownership, and attendance rules in the backend.
+- Never put private credentials or secrets in `VITE_*` variables.
+- Use HTTPS for deployed application traffic.
+- The current frontend stores the JWT in local storage; review the XSS threat model and session strategy before production use.
+- Do not trust student identifiers or other authorization-sensitive values supplied by the browser without backend validation.
+- Handle biometric images as sensitive data. Obtain appropriate consent and define retention, access, and deletion policies.
+- Do not commit camera captures, student photos, credentials, local environment files, or other personal information.
 
 ## Contributing
 
 1. Fork the repository.
 2. Create a feature branch.
 3. Implement the change.
-4. Run linting, tests, and the production build.
-5. Submit a pull request describing the change.
+4. Run linting, tests, and a production build.
+5. Open a pull request with a clear description.
 
 Example:
 
@@ -715,10 +506,8 @@ git commit -m "Describe the change"
 git push origin feature/my-change
 ```
 
-Do not edit `src/routeTree.gen.js` by hand; it is generated by the TanStack Router plugin.
-
----
+Do not edit `src/routeTree.gen.js` manually; it is generated by TanStack Router.
 
 ## License
 
-No license file is included in the repository tree inspected for this README.
+No license file was present in the repository files inspected for this README. Unless a license is added, the repository's code is not explicitly granted an open-source license.
